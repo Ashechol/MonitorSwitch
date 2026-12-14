@@ -54,6 +54,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [scanningPeers, setScanningPeers] = useState(false);
+  const [hasScannedPeers, setHasScannedPeers] = useState(false);
   const [testingPeer, setTestingPeer] = useState(false);
   const [busyAction, setBusyAction] = useState<"toggle" | "mac" | "win" | null>(null);
   const [lastResult, setLastResult] = useState<SwitchResult | null>(null);
@@ -186,12 +187,14 @@ export default function App() {
     try {
       const found = await api.discoverPeers(2000);
       setDiscoveredPeers(found);
+      setHasScannedPeers(true);
       if (found.length === 0) {
         showToast("局域网内暂未发现其他 MonitorSwitch 设备", "err");
       } else {
         showToast(`扫描完成，发现 ${found.length} 台设备`);
       }
     } catch (err) {
+      setHasScannedPeers(true);
       showToast(`扫描失败: ${String(err)}`, "err");
     } finally {
       setScanningPeers(false);
@@ -336,8 +339,12 @@ export default function App() {
             dirty={dirty}
             saving={saving}
             displays={status?.displays ?? []}
+            serverError={status?.serverError ?? null}
+            listenPort={status?.listenPort ?? config.listenPort}
+            appOs={appInfo?.os ?? ""}
             peerStatus={peer}
             discoveredPeers={discoveredPeers}
+            hasScannedPeers={hasScannedPeers}
             scanningPeers={scanningPeers}
             testingPeer={testingPeer}
             refreshingDisplays={refreshing}

@@ -282,7 +282,7 @@ export function SettingsTab({
               ) : (
                 <Shield className="w-3.5 h-3.5" />
               )}
-              <span>配置防火墙放行 (TCP {draft.listenPort} · LocalSubnet)</span>
+              <span>配置防火墙放行 (TCP {draft.listenPort} + mDNS UDP 5353)</span>
             </button>
           )}
           {appInfo?.legacyConfigAvailable && (

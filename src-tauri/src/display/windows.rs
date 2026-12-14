@@ -580,11 +580,14 @@ pub fn switch_to_win_topology(
 }
 
 pub fn configure_firewall_rule(port: u16, logger: &AppLogger) -> Result<String, String> {
-    let rule_name = format!("MonitorSwitch LAN Sync (TCP {})", port);
+    let tcp_rule_name = format!("MonitorSwitch LAN Sync (TCP {})", port);
+    let mdns_rule_name = "MonitorSwitch mDNS Discovery (UDP 5353)";
     let ps_inner = format!(
         "Remove-NetFirewallRule -DisplayName '{0}' -ErrorAction SilentlyContinue; \
-         New-NetFirewallRule -DisplayName '{0}' -Direction Inbound -Action Allow -Protocol TCP -LocalPort {1} -Profile Private,Domain -RemoteAddress LocalSubnet | Out-Null",
-        rule_name, port
+         New-NetFirewallRule -DisplayName '{0}' -Direction Inbound -Action Allow -Protocol TCP -LocalPort {1} -Profile Private,Domain -RemoteAddress LocalSubnet | Out-Null; \
+         Remove-NetFirewallRule -DisplayName '{2}' -ErrorAction SilentlyContinue; \
+         New-NetFirewallRule -DisplayName '{2}' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 5353 -Profile Private,Domain -RemoteAddress LocalSubnet | Out-Null",
+        tcp_rule_name, port, mdns_rule_name
     );
     let escaped = ps_inner.replace('"', "`\"");
     let wrapper = format!(
@@ -593,7 +596,7 @@ pub fn configure_firewall_rule(port: u16, logger: &AppLogger) -> Result<String, 
     );
 
     logger.info(format!(
-        "Requesting elevated Windows Firewall rule for TCP {}",
+        "Requesting elevated Windows Firewall rules for TCP {} and mDNS UDP 5353",
         port
     ));
 
@@ -603,7 +606,10 @@ pub fn configure_firewall_rule(port: u16, logger: &AppLogger) -> Result<String, 
         .map_err(|e| format!("Failed to invoke PowerShell: {}", e))?;
 
     if status.success() {
-        let msg = format!("已配置 Windows 防火墙放行入站 TCP {} (LocalSubnet)", port);
+        let msg = format!(
+            "已配置 Windows 防火墙放行入站 TCP {} 与 mDNS UDP 5353 (LocalSubnet)",
+            port
+        );
         logger.info(msg.clone());
         Ok(msg)
     } else {

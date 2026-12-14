@@ -57,6 +57,7 @@ export interface LocalStatus {
   sharedMonitorVcp60: number | null;
   displays: DisplayInfo[];
   serverRunning: boolean;
+  serverError: string | null;
   listenPort: number;
 }
 

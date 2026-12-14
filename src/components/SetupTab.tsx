@@ -11,6 +11,8 @@ import {
   Save,
   Loader2,
   Monitor,
+  AlertTriangle,
+  Info,
 } from "lucide-react";
 import type { AppConfig, DiscoveredPeer, DisplayInfo, PeerStatus } from "../types";
 import { INPUT_PRESETS } from "../types";
@@ -20,8 +22,12 @@ interface SetupTabProps {
   dirty: boolean;
   saving: boolean;
   displays: DisplayInfo[];
+  serverError: string | null;
+  listenPort: number;
+  appOs: string;
   peerStatus: PeerStatus | null;
   discoveredPeers: DiscoveredPeer[];
+  hasScannedPeers: boolean;
   scanningPeers: boolean;
   testingPeer: boolean;
   refreshingDisplays: boolean;
@@ -87,8 +93,12 @@ export function SetupTab({
   dirty,
   saving,
   displays,
+  serverError,
+  listenPort,
+  appOs,
   peerStatus,
   discoveredPeers,
+  hasScannedPeers,
   scanningPeers,
   testingPeer,
   refreshingDisplays,
@@ -114,6 +124,21 @@ export function SetupTab({
 
   return (
     <div className="space-y-4">
+      {/* Server Bind Error Warning Banner */}
+      {serverError && (
+        <section className="rounded-2xl border border-rose-300/90 dark:border-rose-500/40 bg-rose-50/90 dark:bg-rose-500/10 px-3.5 py-3 flex items-start gap-2.5 text-rose-800 dark:text-rose-200">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-[12px] font-semibold">
+              本机局域网监听服务未就绪（端口 {listenPort}）
+            </div>
+            <p className="text-[11px] leading-relaxed opacity-90 break-words">
+              {serverError}
+            </p>
+          </div>
+        </section>
+      )}
+
       {/* Display Mapping Card */}
       <section className="rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900/75 p-4 space-y-3.5">
         <div className="flex items-center justify-between">
@@ -239,7 +264,7 @@ export function SetupTab({
         </div>
 
         {/* mDNS Discovered Peers */}
-        {discoveredPeers.length > 0 && (
+        {discoveredPeers.length > 0 ? (
           <div className="space-y-1.5">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               发现 {discoveredPeers.length} 台局域网 MonitorSwitch 设备（点击自动填充）：
@@ -247,7 +272,7 @@ export function SetupTab({
             <div className="space-y-1">
               {discoveredPeers.map((p) => (
                 <button
-                  key={p.instanceName}
+                  key={`${p.instanceName}-${p.ip}-${p.port}`}
                   type="button"
                   onClick={() =>
                     onChange({
@@ -263,7 +288,7 @@ export function SetupTab({
                       {p.host}
                     </div>
                     <div className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
-                      {p.ip}:{p.port} · v{p.version}
+                      {p.ip ? `${p.ip}:${p.port}` : `:${p.port}`} · v{p.version}
                     </div>
                   </div>
                   <span className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-800 text-[10px] font-medium text-blue-600 dark:text-blue-300 shrink-0">
@@ -271,6 +296,29 @@ export function SetupTab({
                   </span>
                 </button>
               ))}
+            </div>
+          </div>
+        ) : (
+          <div
+            className={`rounded-xl border px-3 py-2 text-[11px] leading-relaxed flex items-start gap-2 ${
+              hasScannedPeers
+                ? "border-amber-200/90 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                : "border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400"
+            }`}
+          >
+            <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-80" />
+            <div className="space-y-0.5">
+              <div>
+                {hasScannedPeers
+                  ? "未扫描到局域网 MonitorSwitch 设备。"
+                  : "点击「扫描局域网设备」自动发现同网段配对主机，也可在下方手动填写。"}
+              </div>
+              <div className="opacity-90">
+                请确认对端 Windows v2 正在同一局域网内运行（非旧版 v0.1）；
+                {appOs === "macos" || draft.role === "mac_client"
+                  ? "在 macOS 上请确保「系统设置 → 隐私与安全性 → 本地网络 (System Settings → Privacy & Security → Local Network)」已允许 MonitorSwitch。"
+                  : "若 macOS 端无法发现或连接，请在 macOS「系统设置 → 隐私与安全性 → 本地网络」中允许 MonitorSwitch，并在 Windows 端点击「配置防火墙放行」。"}
+              </div>
             </div>
           </div>
         )}

@@ -244,7 +244,7 @@ async fn get_diagnostics_text(state: State<'_, AppState>) -> Result<String, Stri
 
     let mut out = String::new();
     out.push_str(&format!(
-        "MonitorSwitch v{} ({})\nHost: {} | Local IP: {}\nRole: {:?} | Mode: {} | Server: {} (:{})\nPeer: host='{}' ip='{}' port={}\nShared match: '{}' | Keep match: '{}' | Win VCP: {} | Mac VCP: {}\n\n--- Displays ({}) ---\n",
+        "MonitorSwitch v{} ({})\nHost: {} | Local IP: {}\nRole: {:?} | Mode: {} | Server: {} (:{})\nServer Error: {}\nPeer: host='{}' ip='{}' port={}\nShared match: '{}' | Keep match: '{}' | Win VCP: {} | Mac VCP: {}\n\n--- Displays ({}) ---\n",
         status.version,
         std::env::consts::OS,
         status.host,
@@ -253,6 +253,7 @@ async fn get_diagnostics_text(state: State<'_, AppState>) -> Result<String, Stri
         status.mode,
         status.server_running,
         cfg.listen_port,
+        status.server_error.as_deref().unwrap_or("none"),
         cfg.peer_host,
         cfg.peer_ip,
         cfg.peer_port,
@@ -347,13 +348,25 @@ fn handle_cli_args_in_running_app(
 }
 
 pub fn try_run_headless_cli(args: &[String]) -> Option<i32> {
-    let cmd = args
-        .iter()
-        .skip(1)
-        .find(|a| matches!(a.as_str(), "--status" | "--to-mac" | "--to-win" | "--toggle"))?;
+    let cmd = args.iter().skip(1).find(|a| {
+        matches!(
+            a.as_str(),
+            "--status" | "--discover" | "--to-mac" | "--to-win" | "--toggle"
+        )
+    })?;
 
     let cfg = config::load_or_create();
     let logger = AppLogger::new(Some(config::log_path()));
+
+    if cmd == "--discover" {
+        let peers = network::discover_lan_peers(2200, &logger);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&peers).unwrap_or_default()
+        );
+        return Some(0);
+    }
+
     let controller = Arc::new(SwitchController::new(cfg, logger));
 
     let rt = tokio::runtime::Runtime::new().ok()?;

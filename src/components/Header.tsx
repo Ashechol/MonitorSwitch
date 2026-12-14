@@ -66,18 +66,22 @@ export function Header({
         {isWinHost ? (
           <div
             title={
-              status?.serverRunning
-                ? `局域网 API 服务运行中 (0.0.0.0:${config.listenPort})`
-                : "局域网服务未运行"
+              status?.serverError
+                ? status.serverError
+                : status?.serverRunning
+                  ? `局域网 API 服务运行中 (0.0.0.0:${config.listenPort})`
+                  : "局域网服务未运行"
             }
             className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium border ${
               status?.serverRunning
                 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
-                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                : status?.serverError
+                  ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
             }`}
           >
             <Server className="w-3 h-3" />
-            <span>:{config.listenPort}</span>
+            <span>{status?.serverError ? `:${config.listenPort} 异常` : `:${config.listenPort}`}</span>
           </div>
         ) : (
           <button

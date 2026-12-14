@@ -37,6 +37,7 @@ pub struct LocalStatus {
     pub shared_monitor_vcp60: Option<u32>,
     pub displays: Vec<DisplayInfo>,
     pub server_running: bool,
+    pub server_error: Option<String>,
     pub listen_port: u16,
 }
 
@@ -72,6 +73,7 @@ pub struct SwitchController {
     next_event_id: AtomicU64,
     switch_lock: tokio::sync::Mutex<()>,
     server_running: AtomicBool,
+    server_error: Mutex<Option<String>>,
     on_state_changed: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
@@ -85,6 +87,7 @@ impl SwitchController {
             next_event_id: AtomicU64::new(1),
             switch_lock: tokio::sync::Mutex::new(()),
             server_running: AtomicBool::new(false),
+            server_error: Mutex::new(None),
             on_state_changed: Mutex::new(None),
         }
     }
@@ -107,12 +110,26 @@ impl SwitchController {
         }
     }
 
+    pub fn notify_state_changed(&self) {
+        self.notify_changed();
+    }
+
     pub fn set_server_running(&self, running: bool) {
         self.server_running.store(running, Ordering::SeqCst);
     }
 
     pub fn is_server_running(&self) -> bool {
         self.server_running.load(Ordering::SeqCst)
+    }
+
+    pub fn set_server_error(&self, err: Option<String>) {
+        if let Ok(mut guard) = self.server_error.lock() {
+            *guard = err;
+        }
+    }
+
+    pub fn server_error(&self) -> Option<String> {
+        self.server_error.lock().ok().and_then(|g| g.clone())
     }
 
     pub fn get_config(&self) -> AppConfig {
@@ -231,6 +248,7 @@ impl SwitchController {
             shared_monitor_vcp60: shared_vcp60,
             displays,
             server_running: self.is_server_running(),
+            server_error: self.server_error(),
             listen_port: cfg.listen_port,
         }
     }

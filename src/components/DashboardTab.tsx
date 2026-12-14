@@ -7,6 +7,7 @@ import {
   Loader2,
   Sparkles,
   Clock,
+  AlertTriangle,
 } from "lucide-react";
 import type {
   ActivityEvent,
@@ -69,6 +70,21 @@ export function DashboardTab({
 
   return (
     <div className="space-y-4">
+      {/* Server Bind Error Warning Banner */}
+      {status?.serverError && (
+        <section className="rounded-2xl border border-rose-300/90 dark:border-rose-500/40 bg-rose-50/90 dark:bg-rose-500/10 px-3.5 py-3 flex items-start gap-2.5 text-rose-800 dark:text-rose-200">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-[12px] font-semibold">
+              局域网监听服务启动失败（端口 {status.listenPort}）
+            </div>
+            <p className="text-[11px] leading-relaxed opacity-90 break-words">
+              {status.serverError}
+            </p>
+          </div>
+        </section>
+      )}
+
       {/* Hero Switch Card */}
       <section className="relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50/90 dark:from-slate-900/90 dark:to-slate-900/60 p-4 shadow-sm">
         <div className="pointer-events-none absolute -top-16 -right-16 w-44 h-44 rounded-full bg-blue-500/10 dark:bg-blue-500/15 blur-2xl" />
