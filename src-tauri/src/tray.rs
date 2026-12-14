@@ -48,9 +48,12 @@ pub fn setup_tray(app: &AppHandle, controller: Arc<SwitchController>) -> tauri::
     let ctrl_menu = controller.clone();
     let ctrl_click = controller.clone();
 
-    #[allow(unused_mut)]
-    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .icon(tray_icon_img)
+    #[cfg(target_os = "macos")]
+    let builder = TrayIconBuilder::with_id(TRAY_ID).icon_templated(tray_icon_img);
+    #[cfg(not(target_os = "macos"))]
+    let builder = TrayIconBuilder::with_id(TRAY_ID).icon(tray_icon_img);
+
+    let builder = builder
         .tooltip("MonitorSwitch")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -112,11 +115,6 @@ pub fn setup_tray(app: &AppHandle, controller: Arc<SwitchController>) -> tauri::
                 }
             }
         });
-
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder.icon_as_template(true);
-    }
 
     builder.build(app)?;
     Ok(())

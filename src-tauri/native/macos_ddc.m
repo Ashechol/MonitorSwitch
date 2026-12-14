@@ -114,32 +114,34 @@ static CFTypeRef find_av_service_for_display(CGDirectDisplayID target_display_id
         BOOL name_match = NO;
         BOOL id_match = NO;
 
-        io_registry_entry_t parent = 0;
-        if (IORegistryEntryGetParentEntry(service, kIOServicePlane, &parent) == KERN_SUCCESS) {
-            CFTypeRef attrsRef = IORegistryEntryCreateCFProperty(parent, CFSTR("DisplayAttributes"), kCFAllocatorDefault, 0);
-            if (attrsRef != NULL) {
-                if (CFGetTypeID(attrsRef) == CFDictionaryGetTypeID()) {
-                    NSDictionary *attrs = (__bridge NSDictionary *)attrsRef;
-                    NSDictionary *prod = attrs[@"ProductAttributes"];
-                    if ([prod isKindOfClass:[NSDictionary class]]) {
-                        NSString *pname = prod[@"ProductName"];
-                        if ([pname isKindOfClass:[NSString class]] && pname.length > 0) {
-                            if ([pname caseInsensitiveCompare:target_name] == NSOrderedSame ||
-                                [target_name rangeOfString:pname options:NSCaseInsensitiveSearch].location != NSNotFound ||
-                                [pname rangeOfString:target_name options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                                name_match = YES;
-                            }
+        CFTypeRef attrsRef = IORegistryEntrySearchCFProperty(
+            service,
+            kIOServicePlane,
+            CFSTR("DisplayAttributes"),
+            kCFAllocatorDefault,
+            kIORegistryIterateRecursively | kIORegistryIterateParents
+        );
+        if (attrsRef != NULL) {
+            if (CFGetTypeID(attrsRef) == CFDictionaryGetTypeID()) {
+                NSDictionary *attrs = (__bridge NSDictionary *)attrsRef;
+                NSDictionary *prod = attrs[@"ProductAttributes"];
+                if ([prod isKindOfClass:[NSDictionary class]]) {
+                    NSString *pname = prod[@"ProductName"];
+                    if ([pname isKindOfClass:[NSString class]] && pname.length > 0) {
+                        if ([pname caseInsensitiveCompare:target_name] == NSOrderedSame ||
+                            [target_name rangeOfString:pname options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                            [pname rangeOfString:target_name options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                            name_match = YES;
                         }
-                        NSNumber *pid = prod[@"ProductID"];
-                        if ([pid isKindOfClass:[NSNumber class]] && pid.unsignedIntValue == target_model) {
-                            id_match = YES;
-                        }
-                        (void)target_vendor;
                     }
+                    NSNumber *pid = prod[@"ProductID"];
+                    if ([pid isKindOfClass:[NSNumber class]] && pid.unsignedIntValue == target_model) {
+                        id_match = YES;
+                    }
+                    (void)target_vendor;
                 }
-                CFRelease(attrsRef);
             }
-            IOObjectRelease(parent);
+            CFRelease(attrsRef);
         }
 
         CFTypeRef av = g_av_create(kCFAllocatorDefault, service);
@@ -289,6 +291,12 @@ int32_t msw_mac_list_displays(char *out_json, int32_t out_cap, int32_t read_vcp)
             double refresh = 0.0;
             CGDisplayModeRef mode = CGDisplayCopyDisplayMode(did);
             if (mode != NULL) {
+                size_t pw = CGDisplayModeGetPixelWidth(mode);
+                size_t ph = CGDisplayModeGetPixelHeight(mode);
+                if (pw > 0 && ph > 0) {
+                    width = pw;
+                    height = ph;
+                }
                 refresh = CGDisplayModeGetRefreshRate(mode);
                 CGDisplayModeRelease(mode);
             }

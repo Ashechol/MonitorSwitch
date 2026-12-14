@@ -142,7 +142,12 @@ pub fn set_display_input(
     retries: u8,
     logger: &AppLogger,
 ) -> Result<(), String> {
-    let displays = query_displays(true, false);
+    let active_displays = query_displays(true, false);
+    let displays = if active_displays.is_empty() {
+        query_displays(false, false)
+    } else {
+        active_displays
+    };
     let target = displays
         .iter()
         .find(|d| matches_display(d, display_match))

@@ -26,6 +26,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"
 axum = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 mdns-sd = "0.13"
+if-addrs = "0.13"
 rand = "0.8"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "5"

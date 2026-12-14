@@ -39,19 +39,81 @@ pub fn local_hostname() -> String {
         .unwrap_or_else(|| "MonitorSwitch-Host".to_string())
 }
 
+fn is_benchmark_or_tun_ipv4(v4: Ipv4Addr) -> bool {
+    let o = v4.octets();
+    // 198.18.0.0/15 (RFC 2544 benchmark range, commonly used by Clash/Mihomo/Surge TUN proxies)
+    // and 100.64.0.0/10 (CGNAT / Tailscale virtual overlays)
+    (o[0] == 198 && (o[1] == 18 || o[1] == 19)) || (o[0] == 100 && (o[1] & 0xC0) == 64)
+}
+
+fn is_virtual_interface_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower.starts_with("utun")
+        || lower.starts_with("tun")
+        || lower.starts_with("tap")
+        || lower.starts_with("wg")
+        || lower.starts_with("tailscale")
+        || lower.starts_with("awdl")
+        || lower.starts_with("llw")
+        || lower.starts_with("lo")
+        || lower.starts_with("bridge")
+        || lower.contains("vethernet")
+        || lower.contains("wintun")
+        || lower.contains("clash")
+        || lower.contains("mihomo")
+}
+
 pub fn local_ipv4() -> String {
+    let mut udp_fallback: Option<Ipv4Addr> = None;
     if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
         if sock.connect("8.8.8.8:80").is_ok() {
             if let Ok(addr) = sock.local_addr() {
                 if let IpAddr::V4(v4) = addr.ip() {
-                    if !v4.is_loopback() {
-                        return v4.to_string();
+                    if !v4.is_loopback() && !v4.is_link_local() {
+                        if !is_benchmark_or_tun_ipv4(v4) {
+                            return v4.to_string();
+                        }
+                        udp_fallback = Some(v4);
                     }
                 }
             }
         }
     }
-    "127.0.0.1".to_string()
+
+    if let Ok(ifaces) = if_addrs::get_if_addrs() {
+        let mut private_non_virtual: Option<Ipv4Addr> = None;
+        let mut any_non_virtual: Option<Ipv4Addr> = None;
+        let mut private_any: Option<Ipv4Addr> = None;
+
+        for iface in ifaces {
+            if iface.is_loopback() {
+                continue;
+            }
+            if let IpAddr::V4(v4) = iface.ip() {
+                if v4.is_loopback() || v4.is_link_local() || is_benchmark_or_tun_ipv4(v4) {
+                    continue;
+                }
+                let virtual_if = is_virtual_interface_name(&iface.name);
+                if v4.is_private() {
+                    if !virtual_if && private_non_virtual.is_none() {
+                        private_non_virtual = Some(v4);
+                    } else if private_any.is_none() {
+                        private_any = Some(v4);
+                    }
+                } else if !virtual_if && any_non_virtual.is_none() {
+                    any_non_virtual = Some(v4);
+                }
+            }
+        }
+
+        if let Some(ip) = private_non_virtual.or(any_non_virtual).or(private_any) {
+            return ip.to_string();
+        }
+    }
+
+    udp_fallback
+        .map(|v4| v4.to_string())
+        .unwrap_or_else(|| "127.0.0.1".to_string())
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -578,6 +640,17 @@ mod tests {
         assert!(constant_time_eq("secret_123", "secret_123"));
         assert!(!constant_time_eq("secret_123", "secret_124"));
         assert!(!constant_time_eq("secret_123", "secret"));
+    }
+
+    #[test]
+    fn detects_tun_and_virtual_interfaces() {
+        assert!(is_benchmark_or_tun_ipv4(Ipv4Addr::new(198, 18, 0, 1)));
+        assert!(is_benchmark_or_tun_ipv4(Ipv4Addr::new(198, 19, 255, 1)));
+        assert!(is_benchmark_or_tun_ipv4(Ipv4Addr::new(100, 64, 0, 2)));
+        assert!(!is_benchmark_or_tun_ipv4(Ipv4Addr::new(192, 168, 1, 10)));
+        assert!(!is_benchmark_or_tun_ipv4(Ipv4Addr::new(10, 0, 0, 5)));
+        assert!(is_virtual_interface_name("utun4"));
+        assert!(!is_virtual_interface_name("en0"));
     }
 
     #[tokio::test]

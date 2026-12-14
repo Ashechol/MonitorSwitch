@@ -2173,6 +2173,7 @@ dependencies = [
  "chrono",
  "dirs 5.0.1",
  "hostname",
+ "if-addrs",
  "mdns-sd",
  "rand 0.8.8",
  "reqwest 0.12.28",
