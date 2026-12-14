@@ -1,0 +1,30 @@
+# Build outputs & binaries
+build/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.exe
+*.msi
+*.dmg
+*.zip
+*.app/
+
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+*.log.old
+
+# Local configuration & secrets (use *.example.json in git)
+**/config.json
+config.json
+.env
+.env.*
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

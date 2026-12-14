@@ -1,0 +1,9 @@
+{
+  "port": 18765,
+  "token": "YOUR_SHARED_TOKEN_HERE",
+  "switchMonitorId": "SHARED_MONITOR_ID",
+  "keepMonitorId": "PRIMARY_MONITOR_ID",
+  "winInputCode": 15,
+  "macInputCode": 16,
+  "delayBeforeSingleMs": 300
+}
